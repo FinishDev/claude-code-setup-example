@@ -9,13 +9,20 @@ BeforeAll {
     foreach ($f in $funcs) { . ([scriptblock]::Create($f.Extent.Text)) }
 }
 
-Describe 'automation 스크립트 문법' {
+Describe '스크립트 문법 (automation, .claude\hooks, 하위 폴더 포함)' {
     It '<_> 는 구문 오류가 없다' -ForEach @(
-        Get-ChildItem (Join-Path $PSScriptRoot '..\automation') -Filter *.ps1 | ForEach-Object Name
+        $repo = Resolve-Path (Join-Path $PSScriptRoot '..')
+        foreach ($dir in 'automation', '.claude\hooks') {
+            $p = Join-Path $repo $dir
+            if (Test-Path -LiteralPath $p) {
+                Get-ChildItem -LiteralPath $p -Filter *.ps1 -Recurse -File |
+                    ForEach-Object { $_.FullName.Substring($repo.Path.Length + 1) }
+            }
+        }
     ) {
         $errors = $null
         $null = [System.Management.Automation.Language.Parser]::ParseFile(
-            (Join-Path $PSScriptRoot "..\automation\$_"), [ref]$null, [ref]$errors)
+            (Join-Path (Join-Path $PSScriptRoot '..') $_), [ref]$null, [ref]$errors)
         $errors | Should -BeNullOrEmpty
     }
 }
@@ -81,7 +88,12 @@ Describe 'config.example.ps1' {
     It '서비스 3개가 있다' {
         $script:Example.Services.Count | Should -Be 3
     }
-    It '실제 사용자 경로를 담지 않는다 (예시 값만)' {
-        $script:Example.BlogRepoPath | Should -Not -Match '(?i)C:\\Users\\'
+    It '경로·주소는 정해 둔 예시 값 그대로다' {
+        $script:Example.BlogRepoPath | Should -Be 'C:\path\to\blog'
+        $script:Example.BlogBaseUrl | Should -Be 'https://YOUR_GITHUB_ID.github.io'
+    }
+    It '파일 어디에도 사용자 폴더 경로가 없다 (주석 포함, 드라이브·구분자 무관)' {
+        $text = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\automation\config.example.ps1') -Raw -Encoding UTF8
+        $text | Should -Not -Match '(?i)\b[A-Z]:[\\/]+Users[\\/]+'
     }
 }

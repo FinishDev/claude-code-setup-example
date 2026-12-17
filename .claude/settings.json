@@ -12,12 +12,14 @@
       "PowerShell(*publish.ps1*)",
       "PowerShell(*register-schedule.ps1*)",
       "PowerShell(git push *)",
-      "Bash(git push *)"
+      "PowerShell(git -C * push*)",
+      "Bash(git push *)",
+      "Bash(git -C * push*)"
     ],
     "deny": [
       "Read(~/.claude/.credentials.json)",
       "Read(~/.codex/auth.json)",
-      "Edit(./automation/logs/**)"
+      "Edit(/automation/logs/**)"
     ]
   },
   "hooks": {

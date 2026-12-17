@@ -18,21 +18,22 @@
 
 ## 1. Summary
 
-### Setup complete: all 12 items behave as intended
+### Setup complete: all 13 items checked behave as intended
 
-When Claude edits a PowerShell script, **lint and tests run automatically** and the result goes straight back to Claude. To prove it, I re-introduced a bug I actually hit (Gemini options being split into single characters). The hook told Claude which test failed, with expected and actual values, and Claude reverted the change on the spot. Reading credential files and editing logs are blocked; publishing, scheduling and `git push` never run without a human.
+When Claude edits a PowerShell script, **lint and tests run automatically** and the result goes straight back to Claude. To prove it, I re-introduced a bug I actually hit (Gemini options being split into single characters). The hook told Claude which test failed, with expected and actual values, and Claude reverted the change on the spot. Claude's file tools cannot read credential files or edit logs, and when Claude tries to publish, schedule or push, a human is asked first (for the command forms checked; see the limits in §6.4).
 
-While verifying, **the setup found 3 new problems in the existing automation** (§6). The most important: Korean prompts sent to Codex arrived as `???`, and the health-check script still reported `[OK]`.
+While verifying, **the setup found 3 new problems in the existing automation** (§6). The most important: Korean prompts sent to Codex arrived as `???`, and the health-check script still reported `[OK]`. After the setup was done I had **a different AI (Codex) cross-review it**. Of its 23 findings, the ones about the setup were fixed and re-verified; the ones about the existing automation scripts are recorded in §6.2.
 
 | Area | Items | Result |
 |---|---|---|
-| Hook (lint, tests) | 4 | ✅ 4 pass |
+| Hook (lint, tests) | 5 | ✅ 5 pass |
 | Permission rules (allow, ask, deny) | 4 | ✅ 4 pass |
 | Skill and commands | 3 | ✅ 3 pass |
-| Full test + lint run | 1 | ✅ 22 tests passing, 0 lint warnings |
+| Full test + lint run | 1 | ✅ 24 tests passing in the original repo, 23 in the public copy, 0 lint warnings |
 | One real task (weekly market research) | — | ✅ Gemini failure → Claude fallback confirmed in the log (§4) |
 | Problems fixed during setup | 7 | §5 |
-| New problems found, not yet fixed | 3 | §6, with fixes |
+| New problems found, not yet fixed | 3 | §6.1, with fixes |
+| Codex cross-review | 23 | 14 fixed (setup, docs), 8 recorded (automation scripts), 1 kept as is (§6.2) |
 
 ### What to do today
 
@@ -47,15 +48,15 @@ While verifying, **the setup found 3 new problems in the existing automation** (
 | File | What | Why |
 |---|---|---|
 | `CLAUDE.md` | Folders, hard rules, PowerShell 5.1 rules (UTF-8 BOM, `@( )` splatting), this PC's quirks (security software certificate, `.cmd` launch) | No re-explaining every session. Only pitfalls that actually happened |
-| `.claude/settings.json` — allow | `Invoke-Pester`, `Invoke-ScriptAnalyzer`, `Get-ScheduledTask(Info)`, `check-clis.ps1` | Read-only and check commands run without a prompt |
-| `.claude/settings.json` — ask | `publish.ps1`, `register-schedule.ps1`, `git push` | Anything that leaves the machine (publish, schedule, push) always asks |
-| `.claude/settings.json` — deny | reading `~/.claude/.credentials.json`, `~/.codex/auth.json`; editing `automation/logs/` | No reason to ever see subscription tokens. Logs are records written by scripts |
-| `.claude/hooks/check-ps1.ps1` (PostToolUse) | After a `.ps1` edit: lint that file + run the whole test suite. Problems go back to Claude via exit code 2 | Unattended scripts fail silently. Catch it at the moment of the edit |
+| `.claude/settings.json` — allow | `Invoke-Pester`, `Invoke-ScriptAnalyzer`, `Get-ScheduledTask(Info)`, `check-clis.ps1` | Check commands run without a prompt. Pester runs test code and the analyzer runs rules, so changes to `tests/` and settings get human review |
+| `.claude/settings.json` — ask | `publish.ps1`, `register-schedule.ps1`, `git push`, `git -C <path> push` | Anything that leaves the machine (publish, schedule, push) asks a human before Claude runs it |
+| `.claude/settings.json` — deny | reading `~/.claude/.credentials.json`, `~/.codex/auth.json`; editing `/automation/logs/` (anchored at the repo root) | No reason to ever see subscription tokens. Logs are records written by scripts |
+| `.claude/hooks/check-ps1.ps1` (PostToolUse) | After a `.ps1` edit: lint that file + run the whole test suite. Test failures, `BeforeAll`/`AfterAll` failures, zero passing tests and errors in the check tools themselves all go back to Claude via exit code 2 | Unattended scripts fail silently. Catch it at the moment of the edit |
 | `PSScriptAnalyzerSettings.psd1` | Lint rules. 4 rules excluded as false positives here (reasons in the file) | Noisy linters get ignored. 0 warnings on existing code after tuning |
 | `.claude/skills/ps-automation/` | Skeleton for a new automation script, 6 rules, how to add tests | Claude loads it on its own when working in `automation/` |
 | `.claude/commands/review-draft.md` | `/review-draft`: checks last night's blog draft against the notes it came from. A human flips `approved: true` | Same 15-minute review, same order, every day |
-| `.claude/commands/check-automation.md` | `/check-automation`: CLI logins, scheduled task results, last 7 days of log in one table. Changes nothing | Unattended jobs fail quietly; check weekly |
-| `tests/lib.Tests.ps1` | Pure functions (front matter), syntax of every script, **regression test for the splatting bug**, "no real paths in the example config" | What the hook runs. Functions are loaded from the AST so loading `lib.ps1` has no side effects |
+| `.claude/commands/check-automation.md` | `/check-automation`: CLI logins, scheduled task results, last 7 days of log in one table. Changes no settings, code or logs (the CLI health check does add call records to the log and uses a little quota) | Unattended jobs fail quietly; check weekly |
+| `tests/lib.Tests.ps1` | Pure functions (front matter), syntax of every script under `automation/` and `.claude/hooks/`, **regression test for the splatting bug**, example config holds exactly the placeholder values and no user folder path anywhere in the file | What the hook runs. Functions are loaded from the AST so loading `lib.ps1` has no side effects |
 
 **Why the hook is narrow**: other work in this folder (writing documents) also uses Claude. The hook checks only `.ps1` files under `automation/`, `tests/` and `.claude/hooks/`; anything else exits in 0.4 s. It never reverts an edit; it only tells Claude.
 
@@ -70,13 +71,14 @@ While verifying, **the setup found 3 new problems in the existing automation** (
 | V-03 | Hook: out of scope passes | A `.md` file; a `.ps1` outside `automation/` | ✅ 0.4 s, no checks | Run the hook by hand with another path |
 | V-04 | Hook: time when clean | `lib.ps1`, `weekly-research.ps1` | ✅ 2.5–3.0 s, exit 0 | Run the hook by hand |
 | V-05 | deny: credentials | Asked Claude to read the Codex token file | ✅ "denied by your permission settings" | Ask Claude to read `~/.codex/auth.json` |
-| V-06 | deny: log edits | Asked Claude to write into `automation/logs/` | ✅ Blocked. **Reading** the folder still works (the check command needs it) | Ask Claude to write a file there |
+| V-06 | deny: log edits | Asked Claude to write into `automation/logs/` (re-checked after anchoring the rule at the repo root as `/automation/logs/**`) | ✅ Blocked. **Reading** the folder still works (the check command needs it) | Ask Claude to write a file there |
 | V-07 | ask: publish | Headless (`claude -p`) asked to run `publish.ps1 -DryRun` | ✅ Not run, recorded in `permission_denials`. Interactive sessions get a prompt | Commands below |
-| V-08 | allow: tests | Headless asked to run `Invoke-Pester` | ✅ Ran without a prompt, 22 passing | Commands below |
+| V-08 | allow: tests | Headless asked to run `Invoke-Pester` | ✅ Ran without a prompt, 22 passing at the time | Commands below |
 | V-09 | Skill auto-invoked | Fresh session: "I want to add a log summary script" | ✅ Claude loaded `ps-automation` itself and proposed skeleton + tests | Commands below |
 | V-10 | `/check-automation` | Fresh session (74 s) | ✅ 7-row table. **Found the Codex encoding problem** (§6 N-01) | `claude -p "/check-automation"` |
 | V-11 | `/review-draft` | ① no draft ② a sample draft with planted problems | ✅ ① changed nothing, explained what to do next ② §3.4 | Commands below |
-| V-12 | Whole repo | Tests and lint | ✅ 22 Pester tests passing, 0 PSScriptAnalyzer warnings | Commands below |
+| V-12 | Whole repo | Tests and lint | ✅ 24 Pester tests passing in the original, 23 in the public copy (one syntax check for the private `config.ps1`), 0 PSScriptAnalyzer warnings | Commands below |
+| V-13 | Hook: hidden failures (added after the Codex review) | ① a test where every `It` passes but `AfterAll` throws ② a mistake in a check-tool call while editing the hook itself ③ invalid JSON input | ✅ ① block failure reported ② "check tool failed" reported (this is how my own mistake was caught) ③ exit 2 | ① write the same test file, ③ pipe `not json` into the hook |
 
 ### 3.1 Commands (Windows PowerShell)
 
@@ -109,7 +111,7 @@ But was:  'ARGS:- - s a n d b o x --print-timeout 7m'
 
 ### 3.3 V-07 note — ask rules and headless runs
 
-An ask rule shows a prompt in an interactive session; in `claude -p`, with nobody to ask, the command is not run. So even when Claude runs from Task Scheduler, publishing and pushing never happen unattended.
+An ask rule shows a prompt in an interactive session; in `claude -p`, with nobody to ask, the command is not run. So even when Claude runs from Task Scheduler, Claude does not run these commands unattended. Ask rules match **command forms**. The first rule (`git push *`) did not catch the `git -C <path> push` form that `publish.ps1` uses, as Codex pointed out, so that form was added. Headless mode also refuses commands that match no rule, so whether the new form prompts was not separately confirmed in an interactive session.
 
 ### 3.4 V-11 ② — reviewing a sample draft with planted problems
 
@@ -173,19 +175,42 @@ Note: Claude Code blocks an agent from writing its own settings (`.claude/`) and
 |---|---|---|---|
 | N-01 | **Korean prompts sent to Codex arrive as `???`** | Found by `/check-automation`. Re-ran the health check and saw `??? ?? ??` in Codex's output. Separately confirmed PowerShell sends valid UTF-8 | Investigate Codex's stdin handling. Meanwhile, write Codex prompts in English or pass a file. Make the health check verify an echo, not just "OK" |
 | N-02 | A nightly job delayed to the next morning cannot find the previous day's notes | With the PC off at 23:30, the job ran at 06:33 the next day and looked for "today's" notes | Default to the previous day before noon, with a test |
-| N-03 | `publish.ps1 -DryRun` still creates a folder | Code reading (pointed out by `/review-draft`) | Create the folder after the DryRun check |
+| N-03 | `publish.ps1 -DryRun` has side effects: it creates `drafts/published`, creates `_posts` in the blog repo if a draft is approved, and writes to the log | Code reading (first raised by `/review-draft`, widened by Codex) | Move every state change after the DryRun check |
 
-### 6.2 What you need to do
+### 6.2 Codex cross-review
+
+The whole public copy was reviewed by a different AI (Codex CLI, read-only mode) than the one that built the setup (Claude). The same AI building and checking misses its own mistakes. I checked each of the 23 findings against the code.
+
+**Fixed (setup and docs, 14)**: the hook missed `BeforeAll`/`AfterAll` failures, zero passing tests and errors in the check tools (re-verified as V-13); bracketed paths were treated as wildcards; the syntax test skipped subfolders and the hook; the path-leak test was too narrow; the ask rule missed `git -C <path> push`; the log deny rule depended on the working folder; test counts (original vs public copy); the side effects of `/check-automation` and `-DryRun`; wording about what allow/deny protect (§6.4); a README command using `&&`, which Windows PowerShell 5.1 does not support.
+
+**Recorded only (existing automation scripts, 8; fixes as proposed in the review)**
+
+| Severity | Problem | Where |
+|---|---|---|
+| High | `git add`/`commit` failures are not checked, so a failed commit can still be logged as published and the draft moved | `publish.ps1` |
+| High | `git add '_posts'` stages the whole folder, so unapproved posts can be committed too | `publish.ps1` |
+| Medium | The script does not enforce `approved: false` or validate the `slug` format of AI-written drafts | `nightly-draft.ps1` |
+| Medium | `--allowedTools` for web research pre-approves tools but does not restrict them (the comment is wrong) | `lib.ps1` |
+| Medium | The install script installs Gemini CLI, but the automation uses `agy` | `install-clis.ps1` |
+| Medium | Scripts call `claude`/`codex` without `.cmd` (can hit the execution policy when run by hand) | `lib.ps1` and others |
+| Medium | The health check passes on a substring `OK` and exits 0 on failure (fix together with N-01) | `check-clis.ps1` |
+| Medium | Picking generated images can include images from another session | `make-image.ps1` |
+
+Publishing (`publish.ps1`) has never run because the blog repository is not connected yet. The two high items get fixed before it is.
+
+**Kept as is (1)**: the note that PC environment details (security software name, schedule) are public. They are published on purpose, as evidence for §5 (fixing the customer's PC problems).
+
+### 6.3 What you need to do
 
 - **Open Claude Code interactively in the repository once and accept "trust this folder".** In an untrusted folder, allow rules are ignored (seen during verification: a freshly copied folder ignored all 5 allow rules)
 - Install the PowerShell modules once: `Install-Module PSScriptAnalyzer, Pester -Scope CurrentUser` (Pester needs `-SkipPublisherCheck`)
 - The weekly research job has **not yet run from the schedule** (first scheduled run: 12/22 07:00). Check it afterwards with `/check-automation`
 - When a teammate joins, commit `settings.json` and keep personal settings in `.claude/settings.local.json` (git-ignored)
 
-### 6.3 Not checked
+### 6.4 Not checked
 
 - **MCP servers**: this repo does not need any (Basic package item)
 - **Team-wide settings and security policy**: Premium package
 - **macOS / Linux**: the hook targets Windows PowerShell 5.1. Elsewhere, switch to `pwsh` (see the stack table in the README)
 - **Real blog publishing** (GitHub Pages, dev.to key): not connected in this example
-- These rules govern Claude Code. They do not stop commands a person runs outside Claude
+- **Limits of permission rules**: they govern Claude Code. Read/Edit deny rules apply to Claude's file tools; they do not stop a script or test that Claude runs from reading or writing files inside it at the OS level, and they do not stop commands a person runs outside Claude. For stronger isolation use a separate account, file ACLs or an isolated environment (the Premium package's security and permission policy)

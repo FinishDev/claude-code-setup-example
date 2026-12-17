@@ -4,7 +4,7 @@ allowed-tools: Read, Grep, PowerShell(.\automation\check-clis.ps1), PowerShell(G
 disable-model-invocation: true
 ---
 
-자동화 상태를 점검하고 한 화면 표로 보고한다. 아무것도 고치지 않는다.
+자동화 상태를 점검하고 한 화면 표로 보고한다. 설정·코드·로그를 고치지 않는다. 단 1번의 check-clis.ps1은 실제로 세 CLI를 불러 사용량을 조금 쓰고, 이번 달 로그에 호출 기록을 남긴다(처음 실행하면 notes·drafts·research·logs 폴더도 만든다).
 
 1. `.\automation\check-clis.ps1`을 실행한다. claude·codex·gemini(agy)가 `[정상]`인지 본다(각 CLI 사용량을 조금 쓴다).
 2. 예약 작업 `AI-Income-NightlyDraft`, `AI-Income-WeeklyResearch`의 상태와 지난 실행 결과를 본다:

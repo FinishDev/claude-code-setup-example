@@ -17,7 +17,7 @@ three skills/commands, tests, and a **setup verification report** that shows eac
 | [`.claude/hooks/check-ps1.ps1`](.claude/hooks/check-ps1.ps1) | After Claude edits a `.ps1`: PSScriptAnalyzer on that file + the Pester suite. Problems go back to Claude |
 | [`.claude/skills/ps-automation/`](.claude/skills/ps-automation/SKILL.md) | Skill Claude loads by itself when writing automation scripts |
 | [`.claude/commands/`](.claude/commands) | `/review-draft` (review last night's blog draft), `/check-automation` (CLIs, scheduled tasks, recent log) |
-| [`tests/`](tests) | Pester 5 tests: pure functions, a regression test for a real argument-splitting bug, "no real paths in the example config" |
+| [`tests/`](tests) | Pester 5 tests: pure functions, syntax of every script, a regression test for a real argument-splitting bug, "the example config holds only placeholders" |
 | [`automation/`](automation) | **Premium appendix**: the unattended scripts themselves (nightly draft, weekly multi-AI research with fallback) |
 
 ## Verification at a glance
@@ -32,6 +32,8 @@ three skills/commands, tests, and a **setup verification report** that shows eac
 | allow | `Invoke-Pester` in headless mode | ✅ Ran without a prompt |
 | Skill + 2 commands | Ran each in a fresh headless session | ✅ See report §3 |
 | Real task | Weekly research run (Gemini → Codex → Claude) | ✅ See report §4 |
+| Hook: hidden failures | A test whose `AfterAll` throws; a broken check-tool call; invalid input | ✅ All reported (V-13) |
+| Cross-review by another AI | Codex reviewed the whole repo, 23 findings | 14 fixed and re-verified, 8 recorded for the automation scripts (report §6.2) |
 
 ## Using a different stack?
 
@@ -57,7 +59,7 @@ Invoke-ScriptAnalyzer -Path . -Recurse -Settings .\PSScriptAnalyzerSettings.psd1
 '{"tool_input":{"file_path":"automation/lib.ps1"}}' | powershell -NoProfile -File .\.claude\hooks\check-ps1.ps1; $LASTEXITCODE   # 0
 ```
 
-Rebuild the report PDFs with `npm install && npm run report:pdf` (needs Edge or Chrome).
+Rebuild the report PDFs (needs Edge or Chrome): run `npm.cmd install`, then `npm.cmd run report:pdf`.
 
 ## Work with me
 
@@ -84,6 +86,7 @@ checked against one real task in your repo.
 | `.claude/hooks/check-ps1.ps1` | Claude가 `.ps1`을 고치면 린트(PSScriptAnalyzer) + 테스트(Pester)를 돌려 결과를 Claude에게 돌려줌 |
 | `.claude/skills/`, `.claude/commands/` | 자동화 스크립트 작성 규칙(스킬), `/review-draft`(블로그 초안 검수), `/check-automation`(자동화 점검) |
 | `tests/` | Pester 테스트. 실제로 겪은 인자 쪼개짐 버그의 회귀 테스트 포함 |
+| 교차 리뷰 | 다른 AI(Codex)가 저장소 전체를 리뷰. 23건 중 14건 반영·재검증, 자동화 스크립트 8건은 리포트 6.2절에 기록 |
 | `automation/` | **프리미엄 패키지 부록**: 무인 실행 스크립트 원본 |
 
 다른 스택이면 위 영어 표처럼 훅의 도구만 바뀝니다(TypeScript는 ESLint·Prettier·Vitest, Python은 Ruff·pytest, Java는 Spotless·Gradle test).
