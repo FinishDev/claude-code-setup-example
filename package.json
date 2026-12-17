@@ -1,0 +1,11 @@
+{
+  "name": "claude-code-setup-example",
+  "private": true,
+  "description": "Build the setup verification report PDFs. The setup itself is CLAUDE.md, .claude/ and tests/.",
+  "scripts": {
+    "report:pdf": "node report/tools/build-pdf.mjs"
+  },
+  "devDependencies": {
+    "marked": "^15.0.0"
+  }
+}

@@ -1,0 +1,5 @@
+# Windows PowerShell 5.1 scripts: keep BOM (git keeps bytes), CRLF on checkout
+*.ps1 text eol=crlf
+*.psd1 text eol=crlf
+* text=auto eol=lf
+*.pdf binary

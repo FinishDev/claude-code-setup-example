@@ -1,0 +1,9 @@
+node_modules
+report/*.html
+# 원본 저장소에서 스크립트가 만드는 것 (공개하지 않음)
+automation/config.ps1
+automation/logs/
+notes/
+drafts/
+research/
+assets/generated/
