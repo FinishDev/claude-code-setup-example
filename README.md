@@ -68,7 +68,7 @@ I'm a backend developer (6 years, Java/Spring). The Standard package is exactly 
 checked against one real task in your repo.
 
 - Kmong (Korean): coming soon
-- Fiverr (English): coming soon
+- Fiverr (English): [Claude Code setup](https://www.fiverr.com/finishdev/set-up-claude-code-with-mcp-skills-and-hooks-for-your-codebase)
 
 ---
 
